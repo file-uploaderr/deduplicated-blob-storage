@@ -65,6 +65,7 @@ func Run(port int, rpc Rpc) error {
 	}
 
 	grpcServer := grpc.NewServer(opts...)
+	// todo register by passing values, not here
 	uploadRoom.RegisterUploadRoomServiceServer(grpcServer, rpc.uploadRoom)
 	uploadFile.RegisterFileUploadServiceServer(grpcServer, rpc.blobStore)
 

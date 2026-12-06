@@ -229,8 +229,10 @@ func convertToInternalFile(file fileUploadData) (*uploadFile.File, error) {
 	return internalFile, nil
 }
 
+// todo pass bucketName from env file
 const bucketName = "arn:aws:s3:ap-south-1:433154991296:accesspoint/auction-lot-service-access-point"
 
+// todo pass bucketName to NewBlobStore() function
 func NewBlobStore(databaseConnection *pgx.Conn) *BlobStore {
 	s3Storage, err := newS3Storage(bucketName)
 	if err != nil {
