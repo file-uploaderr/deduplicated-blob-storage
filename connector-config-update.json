@@ -24,5 +24,7 @@
   "transforms.filter.language": "jsr223.graal.js",
   "transforms.filter.null.handling.mode": "drop",
   "transforms.filter.condition": "value.op === 'u' && value.after.upload_type==='multiUpload' && value.before.upload_state==='pending' && value.after.upload_state==='committed'",
-  "transforms.filter.predicate": "blobAttempts"
+  "transforms.filter.predicate": "blobAttempts",
+  "heartbeat.interval.ms": "60000",
+  "heartbeat.action.query": "SELECT pg_logical_emit_message(false, 'heartbeat', now()::varchar)"
 }
