@@ -199,11 +199,16 @@ func (q *Queries) InsertSinglePartUpload(ctx context.Context, arg InsertSinglePa
 
 const retrieveIdenticalBlobs = `-- name: RetrieveIdenticalBlobs :many
 select encode(sha256,'hex') sha256 from upload_config.blob_upload_attempts where sha256 = any(select decode(h.sha256,'hex') from unnest(
-$1::char(64)[]) h(sha256)) and verified=true
+$1::char(64)[]) h(sha256)) and verified=true and upload_room_id= $2:: bigint
 `
 
-func (q *Queries) RetrieveIdenticalBlobs(ctx context.Context, sha256s []string) ([]string, error) {
-	rows, err := q.db.Query(ctx, retrieveIdenticalBlobs, sha256s)
+type RetrieveIdenticalBlobsParams struct {
+	Sha256s      []string
+	UploadRoomID int64
+}
+
+func (q *Queries) RetrieveIdenticalBlobs(ctx context.Context, arg RetrieveIdenticalBlobsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, retrieveIdenticalBlobs, arg.Sha256s, arg.UploadRoomID)
 	if err != nil {
 		return nil, err
 	}

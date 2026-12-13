@@ -1,7 +1,7 @@
 
 -- name: RetrieveIdenticalBlobs :many
 select encode(sha256,'hex') sha256 from upload_config.blob_upload_attempts where sha256 = any(select decode(h.sha256,'hex') from unnest(
-@sha256s::char(64)[]) h(sha256)) and verified=true;
+@sha256s::char(64)[]) h(sha256)) and verified=true and upload_room_id= @upload_room_id:: bigint;
 
 
 

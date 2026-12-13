@@ -6,7 +6,7 @@
   "database.hostname": "file-upload-db.cd8cmm6ks70a.ap-south-1.rds.amazonaws.com",
   "database.port": "5432",
   "database.user": "auction_app",
-  "database.password": "uT:5n_!E#DF#cZ-t6#HIh<uC7Eol",
+  "database.password": "461c~*>v9dHLQ.SY_D(:J(U1GCs*",
   "database.dbname": "auction_db",
   "topic.prefix": "file_uploader",
   "table.include.list": "upload_config.blob_upload_attempts",

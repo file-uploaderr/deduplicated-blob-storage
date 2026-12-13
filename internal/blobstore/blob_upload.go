@@ -623,7 +623,7 @@ func (blobStore *BlobStore) initiateUpload(ctx context.Context, fileToUpload []f
 	}
 	defer tx.Rollback(ctx)
 	qtx := blobStore.dbStorageQuery.WithTx(tx)
-	needToBeUploadFiles, alreadyUploadedFiles, err := skipUploadForIdenticalBlobs(ctx, files, qtx)
+	needToBeUploadFiles, alreadyUploadedFiles, err := skipUploadForIdenticalBlobs(ctx, files, uploadRoomId, qtx)
 	if err != nil {
 		return uploadFileRequestResult{}, err
 	}
@@ -644,7 +644,7 @@ func (blobStore *BlobStore) initiateUpload(ctx context.Context, fileToUpload []f
 
 type alreadyUploadedFile = fileUploadData
 
-func skipUploadForIdenticalBlobs(ctx context.Context, files []fileUploadData, query *filestore.Queries) ([]fileUploadData, []alreadyUploadedFile, error) {
+func skipUploadForIdenticalBlobs(ctx context.Context, files []fileUploadData, uploadRoomId uint64, query *filestore.Queries) ([]fileUploadData, []alreadyUploadedFile, error) {
 	const operation apperror.Operation = "blobstore.skipUploadForIdenticalBlobs"
 	sha256s := make([]string, 0, len(files))
 
@@ -654,7 +654,8 @@ func skipUploadForIdenticalBlobs(ctx context.Context, files []fileUploadData, qu
 		fileMap[f.Sha256] = f
 	}
 
-	identicalBlobs, err := query.RetrieveIdenticalBlobs(ctx, sha256s)
+	// todo fix, not all identical blobs, add where condition with upload room selection
+	identicalBlobs, err := query.RetrieveIdenticalBlobs(ctx, filestore.RetrieveIdenticalBlobsParams{Sha256s: sha256s, UploadRoomID: int64(uploadRoomId)})
 	if err != nil {
 		errFields, ok := database.DeriveIfStorageErrorMessage(err)
 		if !ok {

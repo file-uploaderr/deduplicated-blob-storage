@@ -32,6 +32,7 @@ type detailedError interface {
 	error
 }
 
+// todo: fix: both AppError and *AppError implement the error interface, making the intent ambiguous
 type AppError struct {
 	Op          Operation
 	Code        ErrCode
