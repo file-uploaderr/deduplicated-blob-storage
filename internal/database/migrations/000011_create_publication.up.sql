@@ -1,0 +1,1 @@
+CREATE PUBLICATION dbz_publication FOR TABLE upload_config.blob_upload_attempts, TABLES IN SCHEMA upload_config with (publish = 'update',publish_generated_columns = stored);

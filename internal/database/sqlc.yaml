@@ -4,7 +4,7 @@ sql:
     queries: './db_queries'
     schema: './migrations'
     database:
-      uri: 'postgres://auction_app:461c~%2A%3Ev9dHLQ.SY_D%28%3AJ%28U1GCs%2A@file-upload-db.cd8cmm6ks70a.ap-south-1.rds.amazonaws.com:5432/auction_db?sslmode=require'
+      uri: 'postgres://file_uploader_app:sD%5DSOj-%7CS8i8yd%3CrA25Y%5DFvfX%28YV@file-uploader-db.cd8cmm6ks70a.ap-south-1.rds.amazonaws.com:5432/file_uploader_db?sslmode=require'
     gen:
       go:
         package: 'filestore'

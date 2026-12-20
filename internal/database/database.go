@@ -19,7 +19,7 @@ func ConnectToDB() *pgx.Conn {
 	}
 
 	ctx := context.Background()
-
+	// todo add db connection timeout
 	pingErr := conn.Ping(ctx)
 
 	if pingErr != nil {
