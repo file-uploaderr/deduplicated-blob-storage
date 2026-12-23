@@ -10,14 +10,15 @@ import (
 	uploadFile "github.com/Auction-Application/be-auction-item/rpc/gen/upload_file/v1"
 	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// todo refactor needed
 type BlobStore struct {
 	uploadFile.UnimplementedFileUploadServiceServer
 	dbStorageQuery *filestore.Queries
 	s3Storage      *s3Storage
-	conn           *pgx.Conn
+	conn           *pgxpool.Pool
 }
 
 func (blobStore *BlobStore) CompleteMultiPartUpload(ctx context.Context, completeMultipartRequest *uploadFile.CompleteMultiPartUploadRequest) (*uploadFile.CompleteMultiPartUploadResponse, error) {
@@ -229,20 +230,14 @@ func convertToInternalFile(file fileUploadData) (*uploadFile.File, error) {
 	return internalFile, nil
 }
 
-// todo pass bucketName from env file
-const bucketName = "arn:aws:s3:ap-south-1:433154991296:accesspoint/auction-lot-service-access-point"
-
-// todo pass bucketName to NewBlobStore() function
-func NewBlobStore(databaseConnection *pgx.Conn) *BlobStore {
+func NewBlobStore(databaseConnection *pgxpool.Pool, bucketName string) (*BlobStore, error) {
 	s3Storage, err := newS3Storage(bucketName)
 	if err != nil {
-		fmt.Println("Error creating s3Storage")
-		fmt.Println(err)
-		return nil
+		return nil, err
 	}
 	return &BlobStore{
 		dbStorageQuery: filestore.New(databaseConnection),
 		s3Storage:      s3Storage,
 		conn:           databaseConnection,
-	}
+	}, nil
 }
