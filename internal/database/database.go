@@ -54,6 +54,8 @@ func makeConnString(setting ConnSetting, secretValue storedSecret) string {
 }
 
 func CreateConn(ctx context.Context, setting ConnSetting, dbCredentialsCache *secretcache.Cache) (*pgxpool.Pool, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Second*6)
+	defer cancel()
 	dbSecret, err := getSecret(setting, dbCredentialsCache)
 	if err != nil {
 		return nil, err
@@ -68,14 +70,14 @@ func newPool(ctx context.Context, connectionString string) (*pgxpool.Pool, error
 		return nil, fmt.Errorf("cannot parse db connection string: %w", err)
 	}
 
-	cfg.MaxConns = 12
-	cfg.MinConns = 2
+	cfg.MaxConns = 16
+	cfg.MaxConnIdleTime = 30 * time.Minute
 	cfg.MaxConnLifetime = time.Hour
 	cfg.MaxConnLifetimeJitter = 5 * time.Minute
-	cfg.MaxConnIdleTime = 30 * time.Minute
+	cfg.MinConns = 2
+	cfg.MinIdleConns = 2
 	cfg.HealthCheckPeriod = time.Minute
 	cfg.ConnConfig.ConnectTimeout = time.Second * 5
-	cfg.MinIdleConns = 2
 	cfg.PingTimeout = 5 * time.Second
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

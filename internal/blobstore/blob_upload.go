@@ -32,8 +32,7 @@ type s3Storage struct {
 	bucketName string
 }
 
-func newS3Storage(bucketName string) (*s3Storage, error) {
-	ctx := context.Background()
+func newS3Storage(ctx context.Context, bucketName string) (*s3Storage, error) {
 	sdkConfig, err := config.LoadDefaultConfig(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("load aws config: %w", err)

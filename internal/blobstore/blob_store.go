@@ -230,8 +230,8 @@ func convertToInternalFile(file fileUploadData) (*uploadFile.File, error) {
 	return internalFile, nil
 }
 
-func NewBlobStore(databaseConnection *pgxpool.Pool, bucketName string) (*BlobStore, error) {
-	s3Storage, err := newS3Storage(bucketName)
+func NewBlobStore(ctx context.Context, databaseConnection *pgxpool.Pool, bucketName string) (*BlobStore, error) {
+	s3Storage, err := newS3Storage(ctx, bucketName)
 	if err != nil {
 		return nil, err
 	}

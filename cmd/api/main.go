@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"time"
+	"os/signal"
+	"syscall"
 
 	"buf.build/go/protovalidate"
 	"github.com/Auction-Application/be-auction-item/internal/blobstore"
@@ -34,20 +35,20 @@ func maybeDie(err error, msg string, args ...any) {
 // todo add logger
 func main() {
 	err := godotenv.Load()
-	maybeDie(err, "No .env found, when using environment variables:%w\n", err)
+	maybeDie(err, "No .env found, when using environment variables:%v\n", err)
 	// todo manage secretCache when secret expires in the middle of running application
 	secretCache, err := secretcache.New()
-	maybeDie(err, "Cannot obtain secret for db connection:%w", err)
-	// todo add syscall.SIGTERM in context
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*6)
-	defer cancel()
+	maybeDie(err, "Cannot obtain secret for db connection:%v\n", err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	dbConnPool, err := database.CreateConn(ctx, extractConnSettings(), secretCache)
 
-	maybeDie(err, "Cannot create DB connection pool:%w\n", err)
-	registerRPCFns, err := createRpc(dbConnPool)
-	maybeDie(err, "Cannot create RPCs:%w\n", err)
+	maybeDie(err, "Cannot create DB connection pool:%v\n", err)
+	registerRPCFns, err := createRPC(ctx, dbConnPool)
+	maybeDie(err, "Cannot create RPCs:%v\n", err)
 	err = Run(9002, registerRPCFns)
-	maybeDie(err, "Cannot create gRPC connection:%w\n", err)
+	maybeDie(err, "Cannot create gRPC connection:%v\n", err)
 }
 
 func extractConnSettings() database.ConnSetting {
@@ -59,19 +60,18 @@ func extractConnSettings() database.ConnSetting {
 	}
 }
 
-func createRpc(connectionPool *pgxpool.Pool) ([]func(*grpc.Server), error) {
-	blobStoreImplementation, err := blobstore.NewBlobStore(connectionPool, os.Getenv("BUCKET_NAME"))
+func createRPC(ctx context.Context, connectionPool *pgxpool.Pool) ([]func(*grpc.Server), error) {
+	blobStoreImplementation, err := blobstore.NewBlobStore(ctx, connectionPool, os.Getenv("BUCKET_NAME"))
 	if err != nil {
 		return nil, err
 	}
 	uploadRoomImplementation := server.NewUploadRoom(connectionPool)
-	var RPCs []func(*grpc.Server)
-	RPCs = append(RPCs, func(g *grpc.Server) {
+	rpcs := []func(*grpc.Server){func(g *grpc.Server) {
 		uploadRoom.RegisterUploadRoomServiceServer(g, uploadRoomImplementation)
 	}, func(g *grpc.Server) {
 		uploadFile.RegisterFileUploadServiceServer(g, blobStoreImplementation)
-	})
-	return RPCs, nil
+	}}
+	return rpcs, nil
 }
 
 func Run(port int, registerServers []func(*grpc.Server)) error {
