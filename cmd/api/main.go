@@ -7,10 +7,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"buf.build/go/protovalidate"
 	"github.com/Auction-Application/be-auction-item/internal/blobstore"
-	"github.com/Auction-Application/be-auction-item/internal/database"
+	"github.com/Auction-Application/be-auction-item/internal/database/dbconn"
 	"github.com/Auction-Application/be-auction-item/internal/server"
 	"github.com/Auction-Application/be-auction-item/internal/valid"
 	uploadFile "github.com/Auction-Application/be-auction-item/rpc/gen/upload_file/v1"
@@ -36,27 +37,48 @@ func maybeDie(err error, msg string, args ...any) {
 func main() {
 	err := godotenv.Load()
 	maybeDie(err, "No .env found, when using environment variables:%v\n", err)
-	// todo manage secretCache when secret expires in the middle of running application
-	secretCache, err := secretcache.New()
-	maybeDie(err, "Cannot obtain secret for db connection:%v\n", err)
+	// todo manage secretCache when secret expires in the middle of application process
+	secretCache, err := secretcache.New(func(c *secretcache.Cache) {
+		c.CacheConfig.MaxCacheSize = 1024
+		c.CacheConfig.CacheItemTTL = time.Hour.Nanoseconds()
+	})
+	maybeDie(err, "Cannot initialize secret cache:%v\n", err)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	dbConnPool, err := database.CreateConn(ctx, extractConnSettings(), secretCache)
+	dbConnPool, err := dbconn.CreateConn(ctx, createPoolSetting(), secretCache)
 
 	maybeDie(err, "Cannot create DB connection pool:%v\n", err)
+	defer dbConnPool.Close()
 	registerRPCFns, err := createRPC(ctx, dbConnPool)
 	maybeDie(err, "Cannot create RPCs:%v\n", err)
-	err = Run(9002, registerRPCFns)
+	err = run(9002, registerRPCFns)
 	maybeDie(err, "Cannot create gRPC connection:%v\n", err)
 }
 
-func extractConnSettings() database.ConnSetting {
-	return database.ConnSetting{
-		SecretName: os.Getenv("SECRET_NAME"),
-		HostName:   os.Getenv("DB_HOST_NAME"),
-		Port:       os.Getenv("DB_PORT"),
-		DBName:     os.Getenv("DB_NAME"),
+func createPoolSetting() dbconn.DBPoolSetting {
+	return dbconn.DBPoolSetting{
+		ConnSetting: extractConnSettings(),
+		ConnPoolSetting: dbconn.ConnPoolSetting{
+			MaxConns:              16,
+			MaxConnIdleTime:       30 * time.Minute,
+			MaxConnLifetime:       time.Hour,
+			MaxConnLifetimeJitter: 5 * time.Minute,
+			MinConns:              2,
+			MinIdleConns:          2,
+			HealthCheckPeriod:     time.Minute,
+			ConnectTimeout:        time.Second * 5,
+			PingTimeout:           5 * time.Second,
+		},
+	}
+}
+
+func extractConnSettings() dbconn.ConnSetting {
+	return dbconn.ConnSetting{
+		SecretName: new(os.Getenv("SECRET_NAME")),
+		HostName:   new(os.Getenv("DB_HOST_NAME")),
+		Port:       new(os.Getenv("DB_PORT")),
+		DBName:     new(os.Getenv("DB_NAME")),
 	}
 }
 
@@ -74,7 +96,7 @@ func createRPC(ctx context.Context, connectionPool *pgxpool.Pool) ([]func(*grpc.
 	return rpcs, nil
 }
 
-func Run(port int, registerServers []func(*grpc.Server)) error {
+func run(port int, registerServers []func(*grpc.Server)) error {
 	listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 	if err != nil {
 		// todo add structured logging
