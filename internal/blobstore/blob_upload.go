@@ -95,7 +95,7 @@ func (s3Storage s3Storage) generateS3UploadUrl(ctx context.Context, files []file
 		return nil, err
 	}
 
-	// todo refactor: lotId and query can be made a struct field in both functions below
+	// todo refactor: uploadRoomId and query can be made a struct field in both functions below
 	// todo do generation of singleFileUrls and multipartFileUrls concurrently, benchmark the performance gain,if no improvement then revert back to sequential execution
 	if len(extractData.singleFile.singlePartFileSha256s) > 0 {
 		singlePresignedFileUrls, err := s3Storage.createSinglePresignedFileUrl(ctx,
@@ -172,6 +172,7 @@ func (s3Storage s3Storage) createSinglePresignedFileUrl(ctx context.Context,
 ) ([]presignedFileUrl, error) {
 	const operation apperror.Operation = "fileupload.createSinglePresignedFileUrl"
 	singlePresignedFileUrls := make([]presignedFileUrl, 0, len(singleFileData.singleFileUploads))
+	// todo:(decide), isInserted from "InsertSinglePartUpload"  is not used anywhere.
 	insertedSinglePartFiles, err := query.InsertSinglePartUpload(ctx,
 		filestore.InsertSinglePartUploadParams{
 			UploadType: filestore.UploadConfigUploadTypeSingleUpload,
@@ -353,6 +354,7 @@ type uploadIdentity struct {
 	uploadId   string
 }
 
+// todo fix generate typo, spelling mistake.
 func genrateUrlsForResumableUploads(ctx context.Context, resumableMultiUploads []resumableValidMultiPartGenerationData,
 	s3Storage s3Storage, multiFileUploadMap map[string]multiUploadFile,
 ) ([]presignedFileUrl, error) {
@@ -622,10 +624,12 @@ func (blobStore *BlobStore) initiateUpload(ctx context.Context, fileToUpload []f
 	}
 	defer tx.Rollback(ctx)
 	qtx := blobStore.dbStorageQuery.WithTx(tx)
+	// todo remove skipUploadForIdenticalBlobs from db transaction, make it a separate query.
 	needToBeUploadFiles, alreadyUploadedFiles, err := skipUploadForIdenticalBlobs(ctx, files, uploadRoomId, qtx)
 	if err != nil {
 		return uploadFileRequestResult{}, err
 	}
+	// todo: start db transaction from "generateS3UploadUrl"
 	presignedUrls, err := blobStore.s3Storage.generateS3UploadUrl(ctx, needToBeUploadFiles, uploadRoomId, qtx)
 	if err != nil {
 		return uploadFileRequestResult{}, err
@@ -653,7 +657,6 @@ func skipUploadForIdenticalBlobs(ctx context.Context, files []fileUploadData, up
 		fileMap[f.Sha256] = f
 	}
 
-	// todo fix, not all identical blobs, add where condition with upload room selection
 	identicalBlobs, err := query.RetrieveIdenticalBlobs(ctx, filestore.RetrieveIdenticalBlobsParams{Sha256s: sha256s, UploadRoomID: int64(uploadRoomId)})
 	if err != nil {
 		errFields, ok := database.DeriveIfStorageErrorMessage(err)

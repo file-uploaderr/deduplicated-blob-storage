@@ -14,6 +14,7 @@ import (
 )
 
 // todo refactor needed
+// todo remove all these conversion functions when adding grpc-gateway
 type BlobStore struct {
 	uploadFile.UnimplementedFileUploadServiceServer
 	dbStorageQuery *filestore.Queries
