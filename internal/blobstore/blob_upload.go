@@ -119,12 +119,13 @@ func (s3Storage s3Storage) generateS3UploadUrl(ctx context.Context, files []file
 	return fileUploads, nil
 }
 
+// todo: return multipart upload urls with cursor, mutiparts can have 10K urls so use cursor and return urls in parts, not all at once
 func (s3Storage s3Storage) createMultipartPresignedFileUrl(ctx context.Context,
 	uploadRoomId uint64, query *filestore.Queries, multipartFileData multipartFileData,
 ) ([]presignedFileUrl, error) {
 	const operation apperror.Operation = "blobstore.createMultipartPresignedFileUrl"
 	multipartPresignedFileUrls := make([]presignedFileUrl, 0)
-
+	//todo:fileparts is a positive integer between 1 and 10,000. So limit parts to 10K
 	multiUploadResult, err := query.InsertAndValidateMultiPartUpload(
 		ctx, filestore.InsertAndValidateMultiPartUploadParams{
 			UploadType: filestore.UploadConfigUploadTypeMultiUpload,
@@ -303,7 +304,8 @@ func segregateMultiUploadFiles(multiUploadResult []filestore.InsertAndValidateMu
 	for _, multiUpload := range multiUploadResult {
 		if multiUpload.IsInserted || (!multiUpload.IsInserted && !multiUpload.IsValid) {
 			newMultiUploads = append(newMultiUploads, newMultipartGenerationData{
-				objectKey:          multiUpload.StorageKey.String(),
+				objectKey: multiUpload.StorageKey.String(),
+				//todo:fileparts is a positive integer between 1 and 10,000. So limit parts to 10K
 				fileParts:          multiUpload.Parts,
 				uploadId:           *multiUpload.UploadID,
 				storageKey:         multiUpload.StorageKey.String(),
@@ -313,7 +315,8 @@ func segregateMultiUploadFiles(multiUploadResult []filestore.InsertAndValidateMu
 			})
 		} else if multiUpload.IsValid {
 			resumableMultiUploads = append(resumableMultiUploads, resumableValidMultiPartGenerationData{
-				objectKey:          multiUpload.StorageKey.String(),
+				objectKey: multiUpload.StorageKey.String(),
+				//todo:fileparts is a positive integer between 1 and 10,000. So limit parts to 10K
 				fileParts:          multiUpload.Parts,
 				uploadId:           *multiUpload.UploadID,
 				storageKey:         multiUpload.StorageKey.String(),
@@ -429,7 +432,7 @@ func (s3Storage s3Storage) generateNewMultiPartUploadUrls(ctx context.Context, u
 ) ([]multiPresignedRequest, error) {
 	const operation apperror.Operation = "fileupload.generateNewMultiPartUploadUrls"
 	multiparts := make([]multiPresignedRequest, 0, len(fileParts))
-
+	//todo:fileparts is a positive integer between 1 and 10,000. So limit parts to 10K
 	for _, partNumber := range fileParts {
 
 		presignedUploadPartUrl, err := s3Storage.Presigner.PresignUploadPart(ctx, &s3.UploadPartInput{
@@ -647,6 +650,8 @@ func (blobStore *BlobStore) initiateUpload(ctx context.Context, fileToUpload []f
 
 type alreadyUploadedFile = fileUploadData
 
+// todo: identical blob uploads are deduplicated,but upload room does not have data of multiple files with identical blob. Decide to keep or not to keep multiple files with identical blob.
+// todo: make GET for files in a upload room
 func skipUploadForIdenticalBlobs(ctx context.Context, files []fileUploadData, uploadRoomId uint64, query *filestore.Queries) ([]fileUploadData, []alreadyUploadedFile, error) {
 	const operation apperror.Operation = "blobstore.skipUploadForIdenticalBlobs"
 	sha256s := make([]string, 0, len(files))
